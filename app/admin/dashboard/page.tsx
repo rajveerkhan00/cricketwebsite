@@ -1586,7 +1586,7 @@ function GrantScoreboardAccessModal({
           unlockType,
           themeSlugs: unlockType === "specific" ? selectedSlugs : ["all-themes"],
           durationMs: durationKey !== "custom" ? durationMs : undefined,
-          expiresAt: durationKey === "custom" ? new Date(customExpiry).toISOString() : undefined,
+          customExpiresAt: durationKey === "custom" ? new Date(customExpiry).toISOString() : undefined,
           durationLabel,
           note: note.trim(),
         }),
