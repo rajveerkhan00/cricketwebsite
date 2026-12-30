@@ -8,7 +8,16 @@ import { User } from "@/models/User";
 
 async function requireAdmin() {
   const session = await getServerSession(authOptions);
-  if (!session || (session.user as any)?.role !== "admin") return null;
+  if (!session) {
+    console.error("requireAdmin: No session found");
+    return null;
+  }
+  const userRole = (session.user as any)?.role;
+  console.log("requireAdmin: Session user:", session.user, "Role:", userRole);
+  if (userRole !== "admin") {
+    console.error("requireAdmin: User is not admin, role:", userRole);
+    return null;
+  }
   return session;
 }
 
