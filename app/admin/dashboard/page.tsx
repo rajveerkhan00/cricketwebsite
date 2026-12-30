@@ -3694,7 +3694,6 @@ export default function AdminDashboard() {
                     <span>Create Theme</span>
                   </button>
                 </div>
-                </button>
               </div>
 
               {/* Scoreboard Themes Table */}
