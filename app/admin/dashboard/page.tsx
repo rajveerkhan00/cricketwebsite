@@ -2597,7 +2597,7 @@ export default function AdminDashboard() {
     }
   }, []);
 
-  // Fetch logic based on active tab
+  // Fetch logic based on active tab - only on initial load
   useEffect(() => {
     if (status === "authenticated" && (session?.user as any)?.role === "admin") {
       if (activeTab === "users" && !hasFetchedUsers) {
@@ -2615,7 +2615,7 @@ export default function AdminDashboard() {
         fetchPayments();
       }
     }
-  }, [status, session, activeTab, fetchUsers, fetchAccesses, fetchPricingTiers, fetchScoreboardThemes, fetchPayments, hasFetchedUsers, users.length, scoreboardThemes.length]);
+  }, [status, session, fetchUsers, fetchAccesses, fetchPricingTiers, fetchScoreboardThemes, fetchPayments, hasFetchedUsers, users.length, scoreboardThemes.length]);
 
   // Pre-load themes and users whenever Grant or Extend modal opens (so the picker is always populated)
   useEffect(() => {
@@ -2787,6 +2787,23 @@ export default function AdminDashboard() {
   const handleTabSelect = (tab: "users" | "access" | "pricing" | "scoreboard" | "payments") => {
     setActiveTab(tab);
     setMobileMenuOpen(false);
+  };
+
+  const handleRefresh = () => {
+    if (activeTab === "users") {
+      fetchUsers();
+    } else if (activeTab === "access") {
+      fetchAccesses();
+      fetchUsers();
+      fetchScoreboardThemes();
+    } else if (activeTab === "pricing") {
+      fetchPricingTiers();
+    } else if (activeTab === "scoreboard") {
+      fetchScoreboardThemes();
+    } else if (activeTab === "payments") {
+      fetchPayments();
+    }
+    toast.success("Data refreshed!");
   };
 
 
@@ -3027,15 +3044,26 @@ export default function AdminDashboard() {
                   <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 font-space tracking-tight">User Management</h1>
                   <p className="text-slate-500 text-xs sm:text-sm mt-0.5">Manage registered users — create, restrict, or modify access</p>
                 </div>
-                <button
-                  onClick={() => setShowCreateModal(true)}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold py-2.5 px-5 rounded-xl text-xs sm:text-sm transition-all duration-200 shadow-md shadow-emerald-500/20 hover:scale-[1.02] active:scale-95 cursor-pointer flex-shrink-0"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                  </svg>
-                  <span>Create User</span>
-                </button>
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <button
+                    onClick={handleRefresh}
+                    className="flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm transition-all duration-200 cursor-pointer border border-slate-300 flex-shrink-0"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span>Refresh</span>
+                  </button>
+                  <button
+                    onClick={() => setShowCreateModal(true)}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold py-2.5 px-5 rounded-xl text-xs sm:text-sm transition-all duration-200 shadow-md shadow-emerald-500/20 hover:scale-[1.02] active:scale-95 cursor-pointer"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>Create User</span>
+                  </button>
+                </div>
               </div>
 
               {/* Stats Cards */}
@@ -3304,15 +3332,26 @@ export default function AdminDashboard() {
                   </div>
                   <p className="text-slate-500 text-xs sm:text-sm mt-0.5">Grant, extend, or revoke scoreboard access for specific users</p>
                 </div>
-                <button
-                  onClick={() => { setGrantPrefillEmail(""); setShowGrantModal(true); }}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold py-2.5 px-5 rounded-xl text-xs sm:text-sm transition-all duration-200 shadow-md shadow-amber-500/20 hover:scale-[1.02] active:scale-95 cursor-pointer flex-shrink-0"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-                  </svg>
-                  <span>Grant Access</span>
-                </button>
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <button
+                    onClick={handleRefresh}
+                    className="flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm transition-all duration-200 cursor-pointer border border-slate-300 flex-shrink-0"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span>Refresh</span>
+                  </button>
+                  <button
+                    onClick={() => { setGrantPrefillEmail(""); setShowGrantModal(true); }}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold py-2.5 px-5 rounded-xl text-xs sm:text-sm transition-all duration-200 shadow-md shadow-amber-500/20 hover:scale-[1.02] active:scale-95 cursor-pointer"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                    </svg>
+                    <span>Grant Access</span>
+                  </button>
+                </div>
               </div>
 
               {/* Stats */}
@@ -3506,15 +3545,26 @@ export default function AdminDashboard() {
                   <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 font-space tracking-tight">Pricing Page Content</h1>
                   <p className="text-slate-500 text-xs sm:text-sm mt-0.5">Configure pricing tiers, features list, and price tags dynamically</p>
                 </div>
-                <button
-                  onClick={() => setShowCreatePricingModal(true)}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold py-2.5 px-5 rounded-xl text-xs sm:text-sm transition-all duration-200 shadow-md shadow-amber-500/20 hover:scale-[1.02] active:scale-95 cursor-pointer flex-shrink-0"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                  </svg>
-                  <span>Create Plan</span>
-                </button>
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <button
+                    onClick={handleRefresh}
+                    className="flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm transition-all duration-200 cursor-pointer border border-slate-300 flex-shrink-0"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span>Refresh</span>
+                  </button>
+                  <button
+                    onClick={() => setShowCreatePricingModal(true)}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold py-2.5 px-5 rounded-xl text-xs sm:text-sm transition-all duration-200 shadow-md shadow-amber-500/20 hover:scale-[1.02] active:scale-95 cursor-pointer"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>Create Plan</span>
+                  </button>
+                </div>
               </div>
 
               {/* Pricing Plans Table */}
@@ -3624,14 +3674,26 @@ export default function AdminDashboard() {
                   <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 font-space tracking-tight">Scoreboard Theme Pricing</h1>
                   <p className="text-slate-500 text-xs sm:text-sm mt-0.5">Manage overlay themes, daily pricing rates, and promo badges</p>
                 </div>
-                <button
-                  onClick={() => setShowCreateScoreboardModal(true)}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold py-2.5 px-5 rounded-xl text-xs sm:text-sm transition-all duration-200 shadow-md shadow-emerald-500/20 hover:scale-[1.02] active:scale-95 cursor-pointer flex-shrink-0"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                  </svg>
-                  <span>Create Theme</span>
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <button
+                    onClick={handleRefresh}
+                    className="flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm transition-all duration-200 cursor-pointer border border-slate-300 flex-shrink-0"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span>Refresh</span>
+                  </button>
+                  <button
+                    onClick={() => setShowCreateScoreboardModal(true)}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold py-2.5 px-5 rounded-xl text-xs sm:text-sm transition-all duration-200 shadow-md shadow-emerald-500/20 hover:scale-[1.02] active:scale-95 cursor-pointer"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>Create Theme</span>
+                  </button>
+                </div>
                 </button>
               </div>
 
@@ -3771,6 +3833,15 @@ export default function AdminDashboard() {
                   </div>
                   <p className="text-slate-500 text-xs sm:text-sm mt-0.5">Real-time SafePay transaction records, automated unlocks, and customer access management</p>
                 </div>
+                <button
+                  onClick={handleRefresh}
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm transition-all duration-200 cursor-pointer border border-slate-300 flex-shrink-0"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                  <span>Refresh</span>
+                </button>
               </div>
 
               {/* Stats Cards */}
