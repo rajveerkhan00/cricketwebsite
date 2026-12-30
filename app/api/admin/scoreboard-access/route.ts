@@ -7,18 +7,23 @@ import { ScoreboardTheme } from "@/models/ScoreboardTheme";
 import { User } from "@/models/User";
 
 async function requireAdmin() {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    console.error("requireAdmin: No session found");
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session) {
+      console.error("requireAdmin: No session found");
+      return null;
+    }
+    const userRole = (session.user as any)?.role;
+    console.log("requireAdmin: Session user:", session.user, "Role:", userRole);
+    if (userRole !== "admin") {
+      console.error("requireAdmin: User is not admin, role:", userRole);
+      return null;
+    }
+    return session;
+  } catch (error) {
+    console.error("requireAdmin: Error getting session:", error);
     return null;
   }
-  const userRole = (session.user as any)?.role;
-  console.log("requireAdmin: Session user:", session.user, "Role:", userRole);
-  if (userRole !== "admin") {
-    console.error("requireAdmin: User is not admin, role:", userRole);
-    return null;
-  }
-  return session;
 }
 
 // GET /api/admin/scoreboard-access
@@ -110,7 +115,13 @@ export async function POST(req: Request) {
 
     const normalizedEmail = email.toLowerCase().trim();
     console.log("POST /api/admin/scoreboard-access: Normalized email:", normalizedEmail);
-    await connectDB();
+    try {
+      await connectDB();
+      console.log("POST /api/admin/scoreboard-access: Database connected");
+    } catch (dbError) {
+      console.error("POST /api/admin/scoreboard-access: Database connection error:", dbError);
+      return NextResponse.json({ message: "Database connection failed.", error: String(dbError) }, { status: 500 });
+    }
 
     // Calculate expiry date
     const now = new Date();
@@ -136,23 +147,28 @@ export async function POST(req: Request) {
     if (unlockType === "all") {
       console.log("POST /api/admin/scoreboard-access: Unlocking all themes for:", normalizedEmail);
       // Unlock ALL scoreboards for this user (global "all-themes")
-      const access = await ScoreboardAccess.findOneAndUpdate(
-        { email: normalizedEmail, themeSlug: "all-themes" },
-        {
-          email: normalizedEmail,
-          themeSlug: "all-themes",
-          trxId: `ADMIN_GLOBAL_${Date.now().toString(36).toUpperCase()}`,
-          grantedBy,
-          durationLabel: label,
-          note: userNote,
-          grantedAt: now,
-          expiresAt,
-          status: "active",
-        },
-        { upsert: true, new: true }
-      );
-      console.log("POST /api/admin/scoreboard-access: Access granted:", access);
-      results.push(access);
+      try {
+        const access = await ScoreboardAccess.findOneAndUpdate(
+          { email: normalizedEmail, themeSlug: "all-themes" },
+          {
+            email: normalizedEmail,
+            themeSlug: "all-themes",
+            trxId: `ADMIN_GLOBAL_${Date.now().toString(36).toUpperCase()}`,
+            grantedBy,
+            durationLabel: label,
+            note: userNote,
+            grantedAt: now,
+            expiresAt,
+            status: "active",
+          },
+          { upsert: true, new: true }
+        );
+        console.log("POST /api/admin/scoreboard-access: Access granted:", access);
+        results.push(access);
+      } catch (dbError) {
+        console.error("POST /api/admin/scoreboard-access: Database operation error:", dbError);
+        return NextResponse.json({ message: "Failed to create access record.", error: String(dbError) }, { status: 500 });
+      }
     } else {
       console.log("POST /api/admin/scoreboard-access: Unlocking specific themes:", themeSlugs);
       // Unlock specific scoreboard(s)
@@ -164,22 +180,27 @@ export async function POST(req: Request) {
       for (const slug of slugs) {
         if (!slug || typeof slug !== "string") continue;
         const cleanSlug = slug.trim();
-        const access = await ScoreboardAccess.findOneAndUpdate(
-          { email: normalizedEmail, themeSlug: cleanSlug },
-          {
-            email: normalizedEmail,
-            themeSlug: cleanSlug,
-            trxId: `ADMIN_${cleanSlug.toUpperCase()}_${Date.now().toString(36).toUpperCase()}`,
-            grantedBy,
-            durationLabel: label,
-            note: userNote,
-            grantedAt: now,
-            expiresAt,
-            status: "active",
-          },
-          { upsert: true, new: true }
-        );
-        results.push(access);
+        try {
+          const access = await ScoreboardAccess.findOneAndUpdate(
+            { email: normalizedEmail, themeSlug: cleanSlug },
+            {
+              email: normalizedEmail,
+              themeSlug: cleanSlug,
+              trxId: `ADMIN_${cleanSlug.toUpperCase()}_${Date.now().toString(36).toUpperCase()}`,
+              grantedBy,
+              durationLabel: label,
+              note: userNote,
+              grantedAt: now,
+              expiresAt,
+              status: "active",
+            },
+            { upsert: true, new: true }
+          );
+          results.push(access);
+        } catch (dbError) {
+          console.error("POST /api/admin/scoreboard-access: Database operation error for slug:", cleanSlug, dbError);
+          return NextResponse.json({ message: `Failed to create access record for ${cleanSlug}.`, error: String(dbError) }, { status: 500 });
+        }
       }
     }
 
