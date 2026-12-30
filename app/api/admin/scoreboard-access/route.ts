@@ -86,11 +86,13 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const session = await requireAdmin();
   if (!session) {
+    console.error("POST /api/admin/scoreboard-access: Unauthorized - no admin session");
     return NextResponse.json({ message: "Unauthorized." }, { status: 401 });
   }
 
   try {
     const body = await req.json();
+    console.log("POST /api/admin/scoreboard-access: Request body:", body);
     const { email, unlockType, themeSlugs, durationMs, expiresAt: customExpiresAt, durationLabel, note } = body;
 
     if (!email || !email.trim()) {
@@ -98,6 +100,7 @@ export async function POST(req: Request) {
     }
 
     const normalizedEmail = email.toLowerCase().trim();
+    console.log("POST /api/admin/scoreboard-access: Normalized email:", normalizedEmail);
     await connectDB();
 
     // Calculate expiry date
@@ -114,6 +117,7 @@ export async function POST(req: Request) {
       // Default fallback: 7 days
       expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     }
+    console.log("POST /api/admin/scoreboard-access: Expires at:", expiresAt);
 
     const grantedBy = (session.user as any)?.email || (session.user as any)?.name || "admin";
     const label = durationLabel || "Custom";
@@ -121,6 +125,7 @@ export async function POST(req: Request) {
     const results = [];
 
     if (unlockType === "all") {
+      console.log("POST /api/admin/scoreboard-access: Unlocking all themes for:", normalizedEmail);
       // Unlock ALL scoreboards for this user (global "all-themes")
       const access = await ScoreboardAccess.findOneAndUpdate(
         { email: normalizedEmail, themeSlug: "all-themes" },
@@ -137,8 +142,10 @@ export async function POST(req: Request) {
         },
         { upsert: true, new: true }
       );
+      console.log("POST /api/admin/scoreboard-access: Access granted:", access);
       results.push(access);
     } else {
+      console.log("POST /api/admin/scoreboard-access: Unlocking specific themes:", themeSlugs);
       // Unlock specific scoreboard(s)
       const slugs: string[] = Array.isArray(themeSlugs) ? themeSlugs : [themeSlugs];
       if (slugs.length === 0) {
@@ -177,8 +184,9 @@ export async function POST(req: Request) {
     );
   } catch (error: any) {
     console.error("POST /api/admin/scoreboard-access error:", error);
+    console.error("Error stack:", error.stack);
     return NextResponse.json(
-      { message: "Failed to grant scoreboard access.", error: error.message },
+      { message: "Failed to grant scoreboard access.", error: error.message, details: error.stack },
       { status: 500 }
     );
   }
