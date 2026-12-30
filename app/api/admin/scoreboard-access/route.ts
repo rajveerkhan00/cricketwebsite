@@ -95,6 +95,54 @@ export async function GET(req: Request) {
   }
 }
 
+// Self-heals the legacy non-sparse unique index on paymentId if present in a database
+async function repairLegacyPaymentIdIndex() {
+  const collection = ScoreboardAccess.collection;
+  const indexes = await collection.indexes();
+  const legacyIndex = indexes.find(
+    (idx) =>
+      idx.name === "paymentId_1" &&
+      idx.unique === true &&
+      !idx.partialFilterExpression &&
+      !idx.sparse
+  );
+  if (legacyIndex) {
+    await collection.dropIndex("paymentId_1");
+    await collection.createIndex(
+      { paymentId: 1 },
+      {
+        name: "paymentId_1",
+        unique: true,
+        partialFilterExpression: { paymentId: { $type: "objectId" } },
+      }
+    );
+  }
+}
+
+async function upsertScoreboardAccess(
+  filter: { email: string; themeSlug: string },
+  update: Record<string, any>
+) {
+  try {
+    return await ScoreboardAccess.findOneAndUpdate(filter, update, {
+      upsert: true,
+      new: true,
+    });
+  } catch (err: any) {
+    const isLegacyPaymentIdDup =
+      err?.code === 11000 &&
+      (err?.keyPattern?.paymentId || String(err?.message || "").includes("paymentId_1"));
+    if (isLegacyPaymentIdDup) {
+      await repairLegacyPaymentIdIndex();
+      return await ScoreboardAccess.findOneAndUpdate(filter, update, {
+        upsert: true,
+        new: true,
+      });
+    }
+    throw err;
+  }
+}
+
 // POST /api/admin/scoreboard-access
 // Admin grants all or specific scoreboard access to a user for a specific duration
 export async function POST(req: Request) {
@@ -107,7 +155,17 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     console.log("POST /api/admin/scoreboard-access: Request body:", body);
-    const { email, unlockType, themeSlugs, durationMs, expiresAt: customExpiresAt, durationLabel, note } = body;
+    const {
+      email,
+      unlockType,
+      themeSlugs,
+      durationMs,
+      expiresAt: bodyExpiresAt,
+      customExpiresAt: bodyCustomExpiresAt,
+      durationLabel,
+      note,
+    } = body;
+    const customExpiresAt = bodyCustomExpiresAt || bodyExpiresAt;
 
     if (!email || !email.trim()) {
       return NextResponse.json({ message: "User email is required." }, { status: 400 });
@@ -148,7 +206,7 @@ export async function POST(req: Request) {
       console.log("POST /api/admin/scoreboard-access: Unlocking all themes for:", normalizedEmail);
       // Unlock ALL scoreboards for this user (global "all-themes")
       try {
-        const access = await ScoreboardAccess.findOneAndUpdate(
+        const access = await upsertScoreboardAccess(
           { email: normalizedEmail, themeSlug: "all-themes" },
           {
             email: normalizedEmail,
@@ -160,28 +218,32 @@ export async function POST(req: Request) {
             grantedAt: now,
             expiresAt,
             status: "active",
-          },
-          { upsert: true, new: true }
+          }
         );
         console.log("POST /api/admin/scoreboard-access: Access granted:", access);
         results.push(access);
-      } catch (dbError) {
+      } catch (dbError: any) {
         console.error("POST /api/admin/scoreboard-access: Database operation error:", dbError);
-        return NextResponse.json({ message: "Failed to create access record.", error: String(dbError) }, { status: 500 });
+        return NextResponse.json(
+          { message: "Failed to create access record.", error: dbError?.message || String(dbError) },
+          { status: 500 }
+        );
       }
     } else {
       console.log("POST /api/admin/scoreboard-access: Unlocking specific themes:", themeSlugs);
       // Unlock specific scoreboard(s)
       const slugs: string[] = Array.isArray(themeSlugs) ? themeSlugs : [themeSlugs];
-      if (slugs.length === 0) {
+      const cleanSlugs = slugs
+        .filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+        .map((s) => s.trim());
+
+      if (cleanSlugs.length === 0) {
         return NextResponse.json({ message: "At least one scoreboard theme must be selected." }, { status: 400 });
       }
 
-      for (const slug of slugs) {
-        if (!slug || typeof slug !== "string") continue;
-        const cleanSlug = slug.trim();
+      for (const cleanSlug of cleanSlugs) {
         try {
-          const access = await ScoreboardAccess.findOneAndUpdate(
+          const access = await upsertScoreboardAccess(
             { email: normalizedEmail, themeSlug: cleanSlug },
             {
               email: normalizedEmail,
@@ -193,13 +255,15 @@ export async function POST(req: Request) {
               grantedAt: now,
               expiresAt,
               status: "active",
-            },
-            { upsert: true, new: true }
+            }
           );
           results.push(access);
-        } catch (dbError) {
+        } catch (dbError: any) {
           console.error("POST /api/admin/scoreboard-access: Database operation error for slug:", cleanSlug, dbError);
-          return NextResponse.json({ message: `Failed to create access record for ${cleanSlug}.`, error: String(dbError) }, { status: 500 });
+          return NextResponse.json(
+            { message: `Failed to create access record for ${cleanSlug}.`, error: dbError?.message || String(dbError) },
+            { status: 500 }
+          );
         }
       }
     }
@@ -214,9 +278,8 @@ export async function POST(req: Request) {
     );
   } catch (error: any) {
     console.error("POST /api/admin/scoreboard-access error:", error);
-    console.error("Error stack:", error.stack);
     return NextResponse.json(
-      { message: "Failed to grant scoreboard access.", error: error.message, details: error.stack },
+      { message: "Failed to grant scoreboard access.", error: error?.message || String(error) },
       { status: 500 }
     );
   }
